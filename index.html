@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formations des écoles – Loire-Atlantique</title>
+
+<!-- SDK Grist Widget (obligatoire) -->
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,300;0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bleu:   #1a3a5c;
+    --bleu-m: #2b5c8a;
+    --bleu-l: #ddeaf5;
+    --or:     #c8922a;
+    --gris:   #4a4f58;
+    --gris-l: #f4f6f9;
+    --border: #c8d6e5;
+    --white:  #ffffff;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; font-size: 10pt; color: #2c2c2c; background: #e8edf2; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── ÉCRAN ── */
+  @media screen {
+    body { padding: 20px 0 40px; }
+    .page {
+      width: 297mm; min-height: 210mm; margin: 20px auto;
+      background: var(--white); box-shadow: 0 4px 24px rgba(0,0,0,.15);
+      padding: 14mm 14mm 10mm;
+    }
+    .controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 24px; flex-wrap: wrap; }
+    .controls button {
+      font-family: 'DM Sans', sans-serif; font-size: 10pt; font-weight: 500;
+      padding: 10px 22px; border: none; border-radius: 6px; cursor: pointer; transition: background .2s;
+    }
+    .btn-print  { background: var(--bleu); color: #fff; }
+    .btn-print:hover  { background: var(--bleu-m); }
+    .btn-filter { background: var(--white); color: var(--bleu); border: 1.5px solid var(--bleu); }
+    .btn-filter:hover { background: var(--bleu-l); }
+    .filter-bar { display: none; justify-content: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+    .filter-bar.open { display: flex; }
+    .filter-bar label { font-size: 9pt; color: var(--gris); display:flex; align-items:center; gap:5px; cursor:pointer; }
+    .filter-bar select, .filter-bar input {
+      font-family: 'DM Sans', sans-serif; font-size: 9pt; padding: 5px 9px;
+      border: 1px solid var(--border); border-radius: 5px; color: var(--bleu);
+    }
+  }
+
+  /* ── IMPRESSION ── */
+  @media print {
+    @page { size: A4 landscape; margin: 10mm 12mm; }
+    body { background: none; padding: 0; }
+    .controls, .filter-bar, #loading, #error-box, #mapping-box { display: none !important; }
+    .page { width: 100%; padding: 0; margin: 0; box-shadow: none; page-break-after: always; }
+    .page:last-child { page-break-after: avoid; }
+  }
+
+  /* ── EN-TÊTE ── */
+  .page-header { display: flex; align-items: center; gap: 16px; border-bottom: 3px solid var(--bleu); padding-bottom: 10px; margin-bottom: 12px; }
+  .page-header img { height: 52px; width: auto; object-fit: contain; flex-shrink: 0; }
+  .header-text { flex: 1; }
+  .header-dept { font-family: 'Source Serif 4', serif; font-size: 13pt; font-weight: 700; color: var(--bleu); letter-spacing: .03em; line-height: 1.1; }
+  .header-subtitle { font-size: 8.5pt; color: var(--gris); font-weight: 300; letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+  .header-school { font-family: 'Source Serif 4', serif; font-size: 15pt; font-weight: 600; color: var(--or); text-align: right; line-height: 1.2; }
+  .header-school span { display: block; font-size: 8pt; font-family: 'DM Sans', sans-serif; font-weight: 400; color: var(--gris); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2px; }
+
+  /* ── STATS ── */
+  .school-stats { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .stat-pill { background: var(--bleu-l); border: 1px solid var(--border); border-radius: 20px; padding: 3px 11px; font-size: 8pt; color: var(--bleu); font-weight: 500; }
+  .stat-pill strong { font-weight: 600; }
+
+  /* ── BLOCS ── */
+  .year-block { margin-bottom: 14px; }
+  .year-title { font-family: 'Source Serif 4', serif; font-size: 11pt; font-weight: 600; color: var(--white); background: var(--bleu); padding: 4px 12px; border-radius: 4px 4px 0 0; display: inline-block; }
+  .domain-block { margin-bottom: 6px; }
+  .domain-title { font-size: 8.5pt; font-weight: 600; color: var(--bleu-m); background: var(--bleu-l); border-left: 3px solid var(--or); padding: 3px 10px; letter-spacing: .04em; text-transform: uppercase; }
+  .domain-modalite { font-size: 8pt; color: var(--gris); font-style: italic; padding: 2px 10px 4px 13px; background: var(--bleu-l); border-left: 3px solid var(--or); margin-bottom: 2px; }
+
+  /* ── TABLEAU ── */
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  thead tr { background: var(--gris-l); color: var(--bleu); font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  thead th { padding: 5px 8px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  tbody td { padding: 5px 8px; border: 1px solid var(--border); vertical-align: top; line-height: 1.4; }
+  tbody tr:nth-child(even) { background: var(--gris-l); }
+  tbody tr:hover { background: var(--bleu-l); }
+  .col-cycles { width: 90px; white-space: nowrap; }
+  .col-objectif { width: 38%; }
+  .col-heures { width: 68px; text-align: center; }
+  .col-enseignants { width: 68px; text-align: center; }
+  .cycle-badge { display: inline-block; background: var(--or); color: #fff; font-size: 7pt; font-weight: 600; border-radius: 3px; padding: 1px 5px; margin: 1px 2px 1px 0; white-space: nowrap; }
+
+  /* ── PIED DE PAGE ── */
+  .page-footer { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 5px; font-size: 7.5pt; color: #aaa; display: flex; justify-content: space-between; }
+
+  /* ── ÉTATS ── */
+  #loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px; gap: 16px; color: var(--bleu); }
+  .spinner { width: 44px; height: 44px; border: 4px solid var(--bleu-l); border-top-color: var(--bleu); border-radius: 50%; animation: spin 1s linear infinite; }
+  #loading p { font-size: 11pt; font-weight: 500; }
+
+  #error-box { display: none; max-width: 640px; margin: 40px auto; background: #fff3f3; border: 1.5px solid #e07070; border-radius: 8px; padding: 20px 24px; }
+  #error-box h3 { color: #c0392b; margin-bottom: 8px; font-size: 11pt; }
+  #error-msg { font-size: 9.5pt; color: #444; margin-bottom: 12px; font-family: monospace; background: #ffeaea; padding: 8px 10px; border-radius: 4px; }
+
+  /* ── BOÎTE MAPPING COLONNES ── */
+  #mapping-box {
+    display: none; max-width: 700px; margin: 20px auto;
+    background: #fffbe6; border: 1.5px solid var(--or);
+    border-radius: 8px; padding: 18px 22px;
+    font-size: 9pt; color: #555;
+  }
+  #mapping-box h3 { color: var(--or); margin-bottom: 10px; font-size: 10.5pt; }
+  #mapping-box p  { margin-bottom: 10px; line-height: 1.6; }
+  .mapping-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 12px; }
+  .mapping-row { display: contents; }
+  .mapping-label { font-weight: 600; color: var(--bleu); font-size: 8.5pt; align-self: center; }
+  .mapping-select { font-family: 'DM Sans', sans-serif; font-size: 8.5pt; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; color: #333; }
+  .btn-apply { background: var(--or); color: #fff; border: none; border-radius: 5px; padding: 8px 18px; font-family: 'DM Sans', sans-serif; font-size: 9pt; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  .btn-apply:hover { background: #a87420; }
+</style>
+</head>
+<body>
+
+<!-- ══ CONTRÔLES ══ -->
+<div class="controls" id="controls" style="display:none;">
+  <button class="btn-print" onclick="window.print()">🖨 Imprimer / Exporter PDF</button>
+  <button class="btn-filter" onclick="document.getElementById('filterBar').classList.toggle('open')">⚙ Filtrer</button>
+</div>
+<div class="filter-bar" id="filterBar">
+  <label>École <select id="filterSchool" onchange="applyFilters()"><option value="">Toutes</option></select></label>
+  <label>Année <select id="filterYear"   onchange="applyFilters()"><option value="">Toutes</option></select></label>
+  <label>Domaine <input type="text" id="filterDomain" placeholder="ex: Mathématiques" oninput="applyFilters()"></label>
+</div>
+
+<!-- ══ MAPPING COLONNES ══ -->
+<div id="mapping-box">
+  <h3>🔗 Association des colonnes Grist</h3>
+  <p>Associez chaque champ du document à la colonne correspondante dans votre table Grist <strong>Planification</strong> :</p>
+  <div class="mapping-grid" id="mappingGrid"></div>
+  <button class="btn-apply" onclick="applyMapping()">✅ Appliquer et afficher</button>
+</div>
+
+<!-- ══ ÉTATS ══ -->
+<div id="loading"><div class="spinner"></div><p>En attente des données Grist…</p></div>
+<div id="error-box"><h3>⚠️ Erreur</h3><div id="error-msg"></div></div>
+
+<!-- ══ PAGES ══ -->
+<div id="output" style="display:none;"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  CONSTANTES
+// ══════════════════════════════════════════════════════════════════
+const LOGO_URL  = "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fpep-atlantique-anjou.fr%2Fwp-content%2Fuploads%2F2021%2F02%2Flogo-DSDEN.jpg&f=1&nofb=1&ipt=2b2f839d88d66d2289bc5025f26da67c56b57daff1e18336268f15caf8da8f10";
+const DEPT_NAME = "DSDEN Loire-Atlantique";
+const SUBTITLE  = "Direction des Services Départementaux de l'Éducation Nationale";
+
+// Noms des champs internes → libellés affichés dans l'interface de mapping
+const FIELD_LABELS = {
+  ecole:       "école → ecole",
+  annee:       "année → annee",
+  cycle1:      "cycle 1 → cycle_1",
+  cycle2:      "cycle 2 → cycle_2",
+  cycle3:      "cycle 3 → cycle_3",
+  modalite:    "modalité → modalite",
+  domaine:     "domaine",
+  objectifs:   "objectifs",
+  heures:      "nombre d'heures → nombre_d_heures",
+  enseignants: "nombre d'enseignants → nombre_d_enseignants",
+};
+
+// Mapping courant champ interne → nom colonne Grist (rempli après mapping)
+let COL = {};
+
+// Données brutes reçues de Grist
+let _RAW     = [];
+let _DATA    = [];
+let _COLUMNS = []; // liste des colonnes disponibles dans la table
+
+// ══════════════════════════════════════════════════════════════════
+//  INITIALISATION GRIST
+// ══════════════════════════════════════════════════════════════════
+grist.ready({
+  requiredAccess: 'read table',
+  columns: [
+    { name: 'ecole',       title: 'ecole',                  type: 'Text'    },
+    { name: 'annee',       title: 'annee',                  type: 'Text'    },
+    { name: 'cycle1',      title: 'cycle_1',                type: 'Bool'    },
+    { name: 'cycle2',      title: 'cycle_2',                type: 'Bool'    },
+    { name: 'cycle3',      title: 'cycle_3',                type: 'Bool'    },
+    { name: 'modalite',    title: 'modalite',               type: 'Text'    },
+    { name: 'domaine',     title: 'domaine',                type: 'Text'    },
+    { name: 'objectifs',   title: 'objectifs',              type: 'Text'    },
+    { name: 'heures',      title: 'nombre_d_heures',        type: 'Numeric' },
+    { name: 'enseignants', title: 'nombre_d_enseignants',   type: 'Numeric' },
+  ]
+});
+
+// Grist appelle onRecords à chaque mise à jour de la table
+grist.onRecords(function(records, mappings) {
+  if (!records || records.length === 0) {
+    showError("Aucune donnée reçue. Vérifiez que la vue est bien liée à la table Planification.");
+    return;
+  }
+
+  // Si Grist a résolu le mapping via l'interface native (colonnes déclarées dans ready())
+  if (mappings) {
+    // Mapping automatique fourni par Grist
+    _DATA = records.map(rec => mapRecord(rec, mappings));
+    hideMapping();
+    buildUI(_DATA);
+  } else {
+    // Grist préfixe les IDs de colonnes par $ — on filtre ces clés
+    _RAW     = records;
+    _COLUMNS = Object.keys(records[0]).filter(k => k.startsWith('$'));
+    showMappingUI();
+  }
+});
+
+// ── Applique le mapping Grist natif (quand mappings est fourni)
+function mapRecord(rec, mappings) {
+  const get = field => {
+    const col = mappings[field];
+    // Grist préfixe les IDs de colonnes par $ dans les enregistrements
+    return col ? (rec['$' + col] !== undefined ? rec['$' + col] : rec[col]) : undefined;
+  };
+  return {
+    ecole:       String(get('ecole')       || "").trim(),
+    annee:       String(get('annee')       || "").trim(),
+    cycle1:      !!get('cycle1'),
+    cycle2:      !!get('cycle2'),
+    cycle3:      !!get('cycle3'),
+    modalite:    String(get('modalite')    || "").trim(),
+    domaine:     String(get('domaine')     || "").trim(),
+    objectifs:   String(get('objectifs')   || "").trim(),
+    heures:      Number(get('heures'))     || 0,
+    enseignants: Number(get('enseignants'))|| 0,
+  };
+}
+
+// ── Mapping manuel (fallback si Grist ne fournit pas de mappings)
+function showMappingUI() {
+  setLoading(false);
+  document.getElementById('mapping-box').style.display = 'block';
+  document.getElementById('output').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+
+  const grid = document.getElementById('mappingGrid');
+  grid.innerHTML = '';
+
+  // Essai de détection automatique — Grist préfixe les IDs par $
+  const autoGuess = field => {
+    const candidates = {
+      ecole:       ['$ecole'],
+      annee:       ['$annee'],
+      cycle1:      ['$cycle_1'],
+      cycle2:      ['$cycle_2'],
+      cycle3:      ['$cycle_3'],
+      modalite:    ['$modalite'],
+      domaine:     ['$domaine'],
+      objectifs:   ['$objectifs'],
+      heures:      ['$nombre_d_heures'],
+      enseignants: ['$nombre_d_enseignants'],
+    };
+    const normalize = s => s.toLowerCase().replace(/[^a-z0-9]/g,'');
+    return _COLUMNS.find(col => (candidates[field]||[]).some(c => normalize(col)===normalize(c))) || '';
+  };
+
+  Object.entries(FIELD_LABELS).forEach(([field, label]) => {
+    const lbl = document.createElement('div');
+    lbl.className = 'mapping-label';
+    lbl.textContent = label;
+
+    const sel = document.createElement('select');
+    sel.className = 'mapping-select';
+    sel.id = `map_${field}`;
+    sel.innerHTML = '<option value="">— choisir —</option>' +
+      _COLUMNS.map(c => `<option value="${c}"${autoGuess(field)===c?' selected':''}>${c}</option>`).join('');
+
+    grid.appendChild(lbl);
+    grid.appendChild(sel);
+  });
+}
+
+function applyMapping() {
+  COL = {};
+  let missing = [];
+  Object.keys(FIELD_LABELS).forEach(field => {
+    const val = document.getElementById(`map_${field}`).value;
+    if (!val) missing.push(FIELD_LABELS[field]);
+    COL[field] = val;
+  });
+  if (missing.length) {
+    alert(`Champs non associés :\n• ${missing.join('\n• ')}`);
+    return;
+  }
+
+  _DATA = _RAW.map(rec => ({
+    ecole:       String(rec[COL.ecole]       ?? rec['$'+COL.ecole]       ?? "").trim(),
+    annee:       String(rec[COL.annee]       ?? rec['$'+COL.annee]       ?? "").trim(),
+    cycle1:      !!(rec[COL.cycle1]          ?? rec['$'+COL.cycle1]),
+    cycle2:      !!(rec[COL.cycle2]          ?? rec['$'+COL.cycle2]),
+    cycle3:      !!(rec[COL.cycle3]          ?? rec['$'+COL.cycle3]),
+    modalite:    String(rec[COL.modalite]    ?? rec['$'+COL.modalite]    ?? "").trim(),
+    domaine:     String(rec[COL.domaine]     ?? rec['$'+COL.domaine]     ?? "").trim(),
+    objectifs:   String(rec[COL.objectifs]   ?? rec['$'+COL.objectifs]   ?? "").trim(),
+    heures:      Number(rec[COL.heures]      ?? rec['$'+COL.heures])     || 0,
+    enseignants: Number(rec[COL.enseignants] ?? rec['$'+COL.enseignants])|| 0,
+  })).filter(r => r.ecole);
+
+  if (_DATA.length === 0) { showError("Aucune donnée après mapping. Vérifiez vos associations."); return; }
+  hideMapping();
+  buildUI(_DATA);
+}
+
+function hideMapping() {
+  document.getElementById('mapping-box').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  CONSTRUCTION DE L'INTERFACE
+// ══════════════════════════════════════════════════════════════════
+function buildUI(data) {
+  resetFilters();
+  populateFilters(data);
+  render(data);
+  document.getElementById('controls').style.display = 'flex';
+  document.getElementById('output').style.display = 'block';
+  setLoading(false);
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  UTILITAIRES
+// ══════════════════════════════════════════════════════════════════
+function cycles(r) {
+  const l = [];
+  if (r.cycle1) l.push("Cycle 1");
+  if (r.cycle2) l.push("Cycle 2");
+  if (r.cycle3) l.push("Cycle 3");
+  return l;
+}
+function groupBy(arr, key) {
+  return arr.reduce((acc, item) => { (acc[item[key]] = acc[item[key]] || []).push(item); return acc; }, {});
+}
+function sortedKeys(obj) { return Object.keys(obj).sort(); }
+
+// ══════════════════════════════════════════════════════════════════
+//  GÉNÉRATION HTML
+// ══════════════════════════════════════════════════════════════════
+function buildPage(school, rows) {
+  rows.sort((a,b) => a.annee.localeCompare(b.annee) || a.domaine.localeCompare(b.domaine));
+  const byYear   = groupBy(rows, 'annee');
+  const totalH   = rows.reduce((s,r) => s + r.heures, 0);
+  const totalE   = rows.reduce((s,r) => s + r.enseignants, 0);
+  const nbForms  = rows.length;
+  const nbAnnees = Object.keys(byYear).length;
+
+  const yearsHTML = sortedKeys(byYear).map(year => {
+    const byDom = groupBy(byYear[year], 'domaine');
+    const domsHTML = sortedKeys(byDom).map(dom => {
+      const dRows = byDom[dom];
+      // Collecte les modalités distinctes du domaine
+      const modalites = [...new Set(dRows.map(r => r.modalite).filter(Boolean))].join(' · ');
+      const rowsHTML = dRows.map(r => {
+        const badges = cycles(r).map(c => `<span class="cycle-badge">${c}</span>`).join(' ');
+        return `<tr>
+          <td class="col-cycles">${badges || '<span style="color:#ccc">—</span>'}</td>
+          <td class="col-objectif">${r.objectifs || '—'}</td>
+          <td class="col-heures">${r.heures ? r.heures + ' h' : '—'}</td>
+          <td class="col-enseignants">${r.enseignants || '—'}</td>
+        </tr>`;
+      }).join('');
+      return `<div class="domain-block">
+        <div class="domain-title">${dom}</div>
+        ${modalites ? `<div class="domain-modalite">📌 ${modalites}</div>` : ''}
+        <table>
+          <thead><tr>
+            <th class="col-cycles">Cycles</th>
+            <th class="col-objectif">Objectifs</th>
+            <th class="col-heures">Heures</th>
+            <th class="col-enseignants">Enseignants</th>
+          </tr></thead>
+          <tbody>${rowsHTML}</tbody>
+        </table>
+      </div>`;
+    }).join('');
+    return `<div class="year-block"><div class="year-title">📅 ${year}</div>${domsHTML}</div>`;
+  }).join('');
+
+  const today = new Date().toLocaleDateString('fr-FR', {day:'2-digit', month:'long', year:'numeric'});
+
+  return `<div class="page" data-school="${school}">
+    <header class="page-header">
+      <img src="${LOGO_URL}" alt="Logo DSDEN" onerror="this.style.display='none'">
+      <div class="header-text">
+        <div class="header-dept">${DEPT_NAME}</div>
+        <div class="header-subtitle">${SUBTITLE}</div>
+      </div>
+      <div class="header-school"><span>École</span>${school}</div>
+    </header>
+    <div class="school-stats">
+      <div class="stat-pill"><strong>${nbForms}</strong> formation${nbForms>1?'s':''}</div>
+      <div class="stat-pill"><strong>${totalH}</strong> h au total</div>
+      <div class="stat-pill"><strong>${totalE}</strong> enseignant${totalE>1?'s':''} concerné${totalE>1?'s':''}</div>
+      <div class="stat-pill"><strong>${nbAnnees}</strong> année${nbAnnees>1?'s':''} scolaire${nbAnnees>1?'s':''}</div>
+    </div>
+    ${yearsHTML}
+    <div class="page-footer">
+      <span>Document généré le ${today}</span>
+      <span>${DEPT_NAME} – Usage interne</span>
+    </div>
+  </div>`;
+}
+
+function render(data) {
+  const bySchool = groupBy(data, 'ecole');
+  document.getElementById('output').innerHTML =
+    Object.keys(bySchool).sort().map(s => buildPage(s, bySchool[s])).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  FILTRES
+// ══════════════════════════════════════════════════════════════════
+function resetFilters() {
+  ['filterSchool','filterYear'].forEach(id => { const el = document.getElementById(id); while(el.options.length>1) el.remove(1); });
+  document.getElementById('filterDomain').value = '';
+}
+function populateFilters(data) {
+  const add = (id, vals) => {
+    const sel = document.getElementById(id);
+    vals.forEach(v => { const o = document.createElement('option'); o.value = o.textContent = v; sel.appendChild(o); });
+  };
+  add('filterSchool', [...new Set(data.map(r=>r.ecole))].sort());
+  add('filterYear',   [...new Set(data.map(r=>r.annee))].sort());
+}
+function applyFilters() {
+  const school = document.getElementById('filterSchool').value;
+  const year   = document.getElementById('filterYear').value;
+  const domain = document.getElementById('filterDomain').value.toLowerCase().trim();
+  render(_DATA.filter(r =>
+    (!school || r.ecole===school) &&
+    (!year   || r.annee===year)   &&
+    (!domain || r.domaine.toLowerCase().includes(domain))
+  ));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  ÉTATS
+// ══════════════════════════════════════════════════════════════════
+function setLoading(on) {
+  document.getElementById('loading').style.display = on ? 'flex' : 'none';
+}
+function showError(msg) {
+  setLoading(false);
+  document.getElementById('error-msg').textContent = msg;
+  document.getElementById('error-box').style.display = 'block';
+}
+</script>
+</body>
+</html>
